@@ -85,3 +85,46 @@ fn launcher_snapshots_and_search_results_survive_postcard() {
         results
     );
 }
+
+#[test]
+fn a_live_activity_survives_postcard() {
+    use crownplugin_proto::{
+        Alert, LiveSnapshot, Node, Regions, RemoteActivity, Tint, Urgency,
+        island::{IslandNode, Region},
+    };
+    let mut regions = Regions::default();
+    regions.set(
+        Region::CompactLeading,
+        Some(Node::Island(IslandNode::Mark {
+            name: "call".into(),
+            tone: crownplugin_view::Tone::Success,
+        })),
+    );
+    regions.set(Region::ExpandedBottom, Some(Node::Spacer));
+    let snapshot = LiveSnapshot {
+        revision: 3,
+        activities: vec![RemoteActivity {
+            plugin: "dev.test.call".into(),
+            id: "call".into(),
+            rev: 1,
+            title: "Tim Cook".into(),
+            urgency: Urgency::Attention,
+            tint: Tint::Green,
+            alert: Some(Alert {
+                token: 1,
+                hold: true,
+            }),
+            regions,
+        }],
+    };
+    let bytes = postcard::to_stdvec(&snapshot).expect("encodes");
+    let decoded: LiveSnapshot = postcard::from_bytes(&bytes).expect("decodes");
+    assert_eq!(decoded, snapshot);
+    let shown: Vec<_> = decoded.activities[0]
+        .regions
+        .iter()
+        .map(|(region, _)| region)
+        .collect();
+    assert_eq!(shown, [Region::CompactLeading, Region::ExpandedBottom]);
+    assert!(decoded.activities[0].regions.has_panel());
+}

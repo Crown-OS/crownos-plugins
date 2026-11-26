@@ -5,8 +5,8 @@ use crownos_ipc::RemoteError;
 use crownplugin_model::{Manifest, SettingValue};
 use crownplugin_proto::plugind::Handler;
 use crownplugin_proto::{
-    CapabilityInfo, EntityInfo, HitKey, Host, Kind, LauncherSnapshot, LogLine, Part, Snapshot,
-    Source, SurfaceKey, UiEvent,
+    CapabilityInfo, EntityInfo, HitKey, Host, Kind, LauncherSnapshot, LiveKey, LiveSnapshot,
+    LogLine, Part, Snapshot, Source, SurfaceKey, UiEvent,
 };
 
 use super::{Daemon, Message};
@@ -95,6 +95,12 @@ impl Handler for Daemon {
             self.after_call(&surface.plugin, outcome);
         }
     }
+
+    fn attach_live(&mut self) -> Result<LiveSnapshot, RemoteError> {
+        Ok(LiveSnapshot::default())
+    }
+
+    fn live_event(&mut self, _key: LiveKey, _rev: u32, _event: UiEvent) {}
 
     fn attach_launcher(&mut self) -> Result<LauncherSnapshot, RemoteError> {
         Ok(self.surfaces.launcher())

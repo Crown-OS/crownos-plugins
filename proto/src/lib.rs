@@ -4,8 +4,15 @@
 //! `crownplugin` CLI connect. Every tree a host sees arrives as a whole,
 //! versioned snapshot, so a host that missed an event under backpressure just
 //! calls `attach` again.
+//!
+//! Live activities travel apart from the bar's surfaces, through
+//! `attach_live` and `LiveChanged`, so a host that does not know them never
+//! receives an island part it cannot decode.
 
+mod live;
 mod types;
+
+pub use live::{Alert, LiveKey, LiveSnapshot, Regions, RemoteActivity, Tint, Urgency};
 
 pub use types::{
     CapabilityInfo, EntityInfo, EntityStatus, HitKey, Host, LauncherSnapshot, LauncherSurface,
@@ -15,7 +22,7 @@ pub use types::{
 pub use crownos_config::schema::Decision;
 pub use crownplugin_model::settings::{SettingValue, SettingsSection};
 pub use crownplugin_model::{Kind, LauncherSize, Level, LockSlotPosition};
-pub use crownplugin_view::{Node, NodeId, Tree, UiEvent};
+pub use crownplugin_view::{Node, NodeId, Tree, UiEvent, island};
 
 crownos_ipc::protocol! {
     pub mod plugind: "crownplugind" {
@@ -58,5 +65,12 @@ crownos_ipc::protocol! {
         event SearchAnswered { results: SearchResults };
         event EntitiesChanged { revision: u64 };
         event Logged { line: LogLine };
+
+        /// Every live activity plugins show right now; also the resync after
+        /// a gap. A daemon without live activities answers `unknown_method`.
+        fn attach_live() -> LiveSnapshot;
+        /// The user acted on a node of a live activity's panel.
+        notify live_event(key: LiveKey, rev: u32, event: UiEvent);
+        event LiveChanged { snapshot: LiveSnapshot };
     }
 }
