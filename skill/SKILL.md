@@ -133,7 +133,7 @@ Plugin(
 | Level | Capabilities | What happens |
 |---|---|---|
 | Safe | `Feed(Time\|System\|Workspaces\|Power)`, widgets, slots, a settings page, own settings, `ThemeVisual` | Work immediately; no need to list them. |
-| Sensitive | `Network(hosts: ["api.x.com"])`, `FsRead(Music)`, `Notify`, `Config(section: "input")`, `WindowFeed`, `WindowRules`, `CompositorActions` | The user is asked on first use. |
+| Sensitive | `Network(hosts: ["api.x.com"])`, `FsRead(Music)`, `Notify`, `LiveActivities`, `Config(section: "input")`, `WindowFeed`, `WindowRules`, `CompositorActions` | The user is asked on first use. |
 | Dangerous | `Exec(programs: ["playerctl"])`, `FsWrite(Documents)`, `Keybinds`, `PowerConfig`, `DisplayConfig`, `StartupConfig` | Asked with a warning on first use. |
 
 - Ask for as little as possible: most plugins need only safe capabilities.
@@ -170,7 +170,7 @@ return {
 ```
 
 - **`ui.render(id, pill, popup?)`** draws a bar widget (pill plus optional popup panel), a lock slot or a launcher tile. Re-rendering an identical tree costs nothing, so redraw from timers freely.
-- **Nodes:** `vstack`, `hstack`, `zstack`, `card`, `text`, `icon` (Lucide names), `image` (package path), `spacer`, `divider`, `badge`, `progress`, `button`, `toggle`, `slider`, `select`.
+- **Nodes:** `vstack`, `hstack`, `zstack`, `card`, `text`, `icon` (Lucide names), `image` (package path), `spacer`, `divider`, `badge`, `progress`, `button`, `toggle`, `slider`, `select`. The island parts are only for live activities (see below).
 - **Classes:**
   - spacing (`p-2`=8px, `px-[10]`, `gap-1`), size (`w-full`, `h-8`, `w-[200]`, `min-w-…`, `max-w-…`), `rounded-sm|md|lg|xl|full`;
   - type (`text-xs…7xl`, `font-medium|semibold|bold|mono`, `text-center`, `truncate`), layout (`items-*`, `justify-*`, `flex-1`), `opacity-50`, `border`, `hidden`.
@@ -178,6 +178,52 @@ return {
 - **Each callback has a time budget** (`limits.call_budget_ms`). Loops that never yield are stopped; three failures in a minute stop the plugin until it is re-enabled.
 - **Timers:** `timer.every(ms, fn)` (minimum 250 ms), `timer.after`, `timer.cancel`.
 - **`require("lib/util")`** loads `lib/util.luau` from the package.
+
+## Live activities
+
+A live activity is a chip in the bar and a panel behind it, as in Apple's
+Dynamic Island. Use one for something that is going on now: a call, a timer,
+a track, a transfer, a recording. It needs `LiveActivities`.
+
+```lua
+live.show("call", {
+    title = "Tim Cook",                -- for screen readers and an empty chip
+    urgency = "attention",             -- ambient | active | attention
+    tint = "green",                    -- neutral | coral | blue | green | amber | red | violet
+    compact = { leading = ui.mark("call", "success"), trailing = ui.clock({ since = started }) },
+    minimal = ui.mark("call", "success"),
+    expanded = {
+        leading = ui.avatar({ src = "faces/tim.png", initials = "TC" }),
+        center = ui.vstack({}, { ui.text("iPhone", "text-caption"), ui.text("Tim Cook", "text-title") }),
+        trailing = ui.hstack({ class = "gap-2" }, {
+            ui.round_button({ icon = "phone-off", tone = "danger", size = "large", on_click = decline }),
+            ui.round_button({ icon = "phone", tone = "success", size = "large", on_click = answer }),
+        }),
+    },
+})
+live.alert("call", { hold = true })    -- open the panel; keep it open while urgency is attention
+live.stop("call", { linger = 4000 })   -- retire it, after showing how it ended
+```
+
+- **The bar owns the look.** It draws the black capsule, the black-glass panel, the spacing, the type and the colors. A region only places content in its slot. A class or node that draws a frame of its own is a script error that names the region and the class.
+- **Regions:**
+  - `compact.leading` is the logo; `compact.trailing` is a short value;
+  - `minimal` is one mark, shown when the bar is crowded;
+  - `expanded` regions make the panel: `leading`, `center` and `trailing` in a row, `bottom` under them;
+  - only expanded regions take input.
+- **Island parts:**
+  - `mark(name, tone)`: a system mark (`call`, `timer`, `music`, `screen`, `microphone`, `camera`, `download`, ...) or any Lucide icon;
+  - `clock{ since | until | frozen, format = "relative"? }`;
+  - `ring{ value }` or `ring{ from, to, drain }`;
+  - `scrubber{ duration, position, playing, on_seek }`;
+  - `round_button{ icon, tone, size, selected, on_click }`;
+  - `avatar{ src, initials }`, `artwork(src)`, `bars(tone)`, `dot{ tone, pulse }`.
+- **Allowed classes:** `items-*`, `justify-*`, `gap-0`…`gap-4`, `grow`, `truncate`, `text-center`, `opacity-*` and `hidden`. Type comes from the roles `text-display`, `text-title`, `text-subtitle` and `text-caption`. Color comes from `text-tint`, `text-text.*` and `text-status.*`.
+- **Time is in milliseconds since the Unix epoch** (`live.now()`). The bar moves clocks, rings and scrubbers by itself, so do not re-show an activity every second.
+- **Images** are paths inside the package, or files (also `file://` URIs) in a folder the plugin may read with `FsRead`.
+- **Limits:** 4 activities per plugin, 64 nodes per region, 32 KiB per activity. Showing the same activity again costs nothing.
+
+See `examples/focus-timer`.
 
 ## Debugging
 

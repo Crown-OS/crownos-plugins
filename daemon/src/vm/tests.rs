@@ -364,3 +364,23 @@ fn the_island_keeps_its_design_language() {
     let (_dir, _vm, outcome) = start(stray_image, "LiveActivities", &[]);
     assert!(matches!(outcome, Outcome::Failed(message) if message.contains("outside the package")));
 }
+
+#[test]
+fn the_focus_timer_example_starts_a_live_activity() {
+    let script = include_str!("../../../examples/focus-timer/main.luau");
+    let (_dir, mut vm, outcome) = start(script, "LiveActivities", &[]);
+    assert!(matches!(outcome, Outcome::Ok), "{outcome:?}");
+    assert!(matches!(vm.activate("focus", "25"), Outcome::Ok));
+    let commands = vm.take_commands();
+    assert!(
+        commands
+            .iter()
+            .any(|command| matches!(command, Command::ShowLive { id, .. } if id == "focus")),
+        "{commands:?}"
+    );
+    let pause = crownplugin_view::UiEvent::Click(crownplugin_view::NodeId(0));
+    assert!(matches!(
+        vm.ui_event(&HandlerKey::Live("focus".into()), &pause),
+        Outcome::Ok
+    ));
+}

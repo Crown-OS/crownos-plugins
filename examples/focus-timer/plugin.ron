@@ -1,0 +1,12 @@
+Plugin(
+    id: "crown.example.focus-timer",
+    name: "Focus Timer",
+    version: "0.1.0",
+    description: "A focus timer as a live activity: type `focus 25` in the launcher",
+    license: "MIT",
+    entry: "main.luau",
+    capabilities: [LiveActivities],
+    contributes: (
+        search: [(id: "focus", name: "Focus Timer", keyword: Some("focus"))],
+    ),
+)
