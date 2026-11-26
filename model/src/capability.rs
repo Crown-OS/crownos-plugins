@@ -95,6 +95,10 @@ pub enum Capability {
     PowerConfig,
     DisplayConfig,
     StartupConfig,
+
+    /// Show live activities in the bar. Sensitive, because an activity can
+    /// ask for attention and open its panel by itself.
+    LiveActivities,
 }
 
 impl Capability {
@@ -113,7 +117,8 @@ impl Capability {
             | Self::Config { .. }
             | Self::WindowFeed
             | Self::WindowRules
-            | Self::CompositorActions => Level::Sensitive,
+            | Self::CompositorActions
+            | Self::LiveActivities => Level::Sensitive,
             Self::Exec { .. }
             | Self::FsWrite(_)
             | Self::Keybinds
@@ -146,6 +151,7 @@ impl Capability {
             Self::PowerConfig => "power_config".into(),
             Self::DisplayConfig => "display_config".into(),
             Self::StartupConfig => "startup_config".into(),
+            Self::LiveActivities => "live_activities".into(),
         }
     }
 
@@ -172,6 +178,7 @@ impl Capability {
             Self::PowerConfig => "Change power and sleep settings".into(),
             Self::DisplayConfig => "Change display settings".into(),
             Self::StartupConfig => "Run programs when you log in".into(),
+            Self::LiveActivities => "Show live activities in the bar".into(),
         }
     }
 }
@@ -191,6 +198,8 @@ mod tests {
         assert_eq!(Capability::BarWidget.level(), Level::Safe);
         assert_eq!(Capability::Feed(Feed::System).level(), Level::Safe);
         assert_eq!(Capability::Notify.level(), Level::Sensitive);
+        assert_eq!(Capability::LiveActivities.level(), Level::Sensitive);
+        assert_eq!(Capability::LiveActivities.grant_key(), "live_activities");
         assert_eq!(
             Capability::Network {
                 hosts: vec!["x.org".into()]
