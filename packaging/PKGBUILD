@@ -33,11 +33,16 @@ build() {
   cargo build --release --frozen -p crownplugind -p crownplugin -p crownplugin-sysassets
 }
 
+# crownplugind needs the Wayland display of the desktop, so it starts with
+# graphical-session.target and not with default.target. The service starts its
+# socket.
 package() {
   cd "$_workspace"
   install -Dm755 "$srcdir"/target/release/{crownplugind,crownplugin} -t "$pkgdir/usr/bin"
   install -Dm755 "$srcdir/target/release/crownplugin-sysassets" -t "$pkgdir/usr/lib/crownos"
   install -Dm644 data/crownplugind.{service,socket} -t "$pkgdir/usr/lib/systemd/user"
+  install -d "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants"
+  ln -s ../crownplugind.service "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants/crownplugind.service"
   install -Dm644 data/org.crownos.plugins.sysassets.policy -t "$pkgdir/usr/share/polkit-1/actions"
   install -d "$pkgdir"/usr/share/crownos/{themes,plugins,theme-assets}
   install -Dm644 LICENSE-{MIT,APACHE} -t "$pkgdir/usr/share/licenses/$pkgname"

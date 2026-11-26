@@ -52,7 +52,7 @@ Both are a folder holding a RON manifest and sandboxed Luau, so an AI can write 
 
 ```sh
 sudo ./install.sh
-systemctl --user enable --now crownplugind.socket
+systemctl --user enable --now crownplugind.service
 crownplugin skill        # authoring skill for Claude Code and other agents
 ```
 

@@ -9,4 +9,4 @@ install -Dm644 data/crownplugind.service /usr/lib/systemd/user/crownplugind.serv
 install -Dm644 data/crownplugind.socket /usr/lib/systemd/user/crownplugind.socket
 install -Dm644 data/org.crownos.plugins.sysassets.policy /usr/share/polkit-1/actions/org.crownos.plugins.sysassets.policy
 install -d /usr/share/crownos/themes /usr/share/crownos/plugins /usr/share/crownos/theme-assets
-echo "now: systemctl --user enable --now crownplugind.socket"
+echo "now: systemctl --user enable --now crownplugind.service"
