@@ -127,6 +127,7 @@ impl<'a> Builder<'a> {
             Node::Placeholder { name } => {
                 self.resolver.placeholder(name, cx).unwrap_or_else(nothing)
             }
+            Node::Island(_) => nothing(),
         }
     }
 

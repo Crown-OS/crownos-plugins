@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::island::TextRole;
+
 /// A theme color token such as `surface.raised`; only names in
 /// [`crownos_config::schema::theme::COLOR_TOKENS`] can be constructed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -147,4 +149,8 @@ pub enum Style {
     Grow,
     Truncate,
     Hidden,
+    /// A live activity's text role; the host sets its size and weight.
+    Role(TextRole),
+    /// The live activity's tint.
+    Tinted,
 }

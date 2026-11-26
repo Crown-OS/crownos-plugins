@@ -6,7 +6,7 @@
 
 use thiserror::Error;
 
-use crate::{Align, Justify, Length, Radius, Style, TextSize, Token, Weight};
+use crate::{Align, Justify, Length, Radius, Style, TextSize, Token, Weight, island::TextRole};
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("class `{class}`: {reason}")]
@@ -90,6 +90,11 @@ fn parse_one(class: &str) -> Result<Style, ClassError> {
         "flex-1" | "grow" => Some(Style::Grow),
         "truncate" => Some(Style::Truncate),
         "hidden" => Some(Style::Hidden),
+        "text-display" => Some(Style::Role(TextRole::Display)),
+        "text-title" => Some(Style::Role(TextRole::Title)),
+        "text-subtitle" => Some(Style::Role(TextRole::Subtitle)),
+        "text-caption" => Some(Style::Role(TextRole::Caption)),
+        "text-tint" => Some(Style::Tinted),
         _ => None,
     };
     if let Some(style) = exact {
@@ -221,6 +226,18 @@ mod tests {
                 Style::Opacity(0.5),
                 Style::Rounded(Radius::Lg),
                 Style::Grow,
+            ]
+        );
+    }
+
+    #[test]
+    fn island_roles_and_the_tint_parse() {
+        assert_eq!(
+            parse_class("text-display text-caption text-tint").expect("valid"),
+            vec![
+                Style::Role(TextRole::Display),
+                Style::Role(TextRole::Caption),
+                Style::Tinted,
             ]
         );
     }

@@ -92,6 +92,7 @@ pub fn apply<S: Styled>(mut element: S, styles: &[Style], palette: &Palette) -> 
             Style::Grow => element.flex_1(),
             Style::Truncate => element.truncate(),
             Style::Hidden => element.display_none(),
+            Style::Role(_) | Style::Tinted => element,
         };
     }
     element

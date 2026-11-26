@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{NodeId, Style};
+use crate::{NodeId, Style, island::IslandNode};
 
 /// One rendered surface, versioned so a host can drop stale updates.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -99,6 +99,8 @@ pub enum Node {
     Placeholder {
         name: String,
     },
+    /// A live activity's part. Only valid in live-activity trees.
+    Island(IslandNode),
 }
 
 impl Node {
@@ -114,10 +116,18 @@ impl Node {
 
     /// Whether the node takes input. Lock-screen slots must contain none.
     pub fn is_interactive(&self) -> bool {
-        matches!(
-            self,
-            Self::Button { .. } | Self::Toggle { .. } | Self::Slider { .. } | Self::Select { .. }
-        )
+        match self {
+            Self::Button { .. }
+            | Self::Toggle { .. }
+            | Self::Slider { .. }
+            | Self::Select { .. } => true,
+            Self::Island(island) => island.is_interactive(),
+            _ => false,
+        }
+    }
+
+    pub fn is_island(&self) -> bool {
+        matches!(self, Self::Island(_))
     }
 
     pub fn any(&self, predicate: &impl Fn(&Node) -> bool) -> bool {

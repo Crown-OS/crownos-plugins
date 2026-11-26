@@ -6,6 +6,7 @@ pub mod class;
 mod event;
 #[cfg(feature = "icons")]
 mod icons;
+pub mod island;
 #[cfg(feature = "icons")]
 mod lucide;
 mod node;
