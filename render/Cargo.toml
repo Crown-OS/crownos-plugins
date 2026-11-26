@@ -11,9 +11,12 @@ crownos-config = { workspace = true }
 crownplugin-view = { workspace = true, features = ["icons"] }
 geometry = { path = "../../crownui/geometry" }
 graphics = { path = "../../crownui/graphics" }
+motion = { path = "../../crownui/motion" }
 reactive = { path = "../../crownui/reactive" }
+semantics = { path = "../../crownui/semantics" }
 view = { path = "../../crownui/view" }
 widgets = { path = "../../crownui/widgets" }
+windowing = { path = "../../crownui/windowing", default-features = false }
 
 [dev-dependencies]
 crowntest = { path = "../../crownui/crowntest" }

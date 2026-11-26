@@ -2,23 +2,25 @@
 
 use crownplugin_view::{ButtonVariant, Node, NodeId, Style, Tone, UiEvent};
 use geometry::{Point, Rect};
+use reactive::Signal;
 use view::{AnyView, Cx, Listeners, Styled, View, bind};
 use widgets::kit::{self, ButtonOptions as _, SliderOptions as _, ToggleOptions as _};
 use widgets::{canvas, hstack, spacer, text, vstack, zstack};
 
-use crate::style::{BoxedProp, Palette, apply, text_size, text_token};
-use crate::{EventSink, Resolver};
+use crate::style::{BoxedProp, Palette, ROLES, apply, text_size, text_token};
+use crate::{EventSink, Resolver, island};
 
 const ICON_SIZE: f32 = 16.0;
-const FALLBACK_ICON: &str = "circle-help";
+pub(crate) const FALLBACK_ICON: &str = "circle-help";
 
 pub struct Builder<'a> {
-    resolver: &'a dyn Resolver,
-    palette: Palette,
+    pub(crate) resolver: &'a dyn Resolver,
+    pub(crate) palette: Palette,
+    pub(crate) now: Signal<u64>,
     events: Option<EventSink>,
 }
 
-fn nothing() -> AnyView {
+pub(crate) fn nothing() -> AnyView {
     vstack(()).boxed()
 }
 
@@ -30,13 +32,18 @@ impl<'a> Builder<'a> {
                 extra: resolver.tokens(),
                 radii: resolver.radii(),
                 mono: resolver.mono_family(),
+                tint: resolver.tint(),
+                looks: ROLES.map(|role| resolver.text_look(role)),
             },
+            now: resolver
+                .now()
+                .unwrap_or_else(|| cx.signal(island::epoch_millis())),
             events: resolver.events(),
             resolver,
         }
     }
 
-    fn sender(&self) -> impl Fn(UiEvent) + 'static {
+    pub(crate) fn sender(&self) -> impl Fn(UiEvent) + 'static {
         let events = self.events.clone();
         move |event| {
             if let Some(events) = &events {
@@ -49,7 +56,7 @@ impl<'a> Builder<'a> {
         children.iter().map(|child| self.node(cx, child)).collect()
     }
 
-    fn style<S: Styled + View>(&self, element: S, styles: &[Style]) -> AnyView {
+    pub(crate) fn style<S: Styled + View>(&self, element: S, styles: &[Style]) -> AnyView {
         apply(element, styles, &self.palette).boxed()
     }
 
@@ -78,9 +85,9 @@ impl<'a> Builder<'a> {
                 self.style(element, style)
             }
             Node::Icon { style, name } => self.icon(name, style),
-            Node::Image { style, src } => match self.resolver.image(src) {
+            Node::Image { style, src } => match self.resolver.image(src, cx) {
                 Some(image) => self.style(
-                    canvas(move |_, size, list| list.image(image, Rect::new(Point::ZERO, size))),
+                    canvas(move |_, size, list| list.image(image.id, Rect::new(Point::ZERO, size))),
                     style,
                 ),
                 None => nothing(),
@@ -127,11 +134,11 @@ impl<'a> Builder<'a> {
             Node::Placeholder { name } => {
                 self.resolver.placeholder(name, cx).unwrap_or_else(nothing)
             }
-            Node::Island(_) => nothing(),
+            Node::Island(part) => island::part(self, cx, part),
         }
     }
 
-    fn icon(&self, name: &str, style: &[Style]) -> AnyView {
+    pub(crate) fn icon(&self, name: &str, style: &[Style]) -> AnyView {
         let body = crownplugin_view::lucide(name)
             .or_else(|| crownplugin_view::lucide(FALLBACK_ICON))
             .unwrap_or_default();
