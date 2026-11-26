@@ -219,6 +219,7 @@ live.stop("call", { linger = 4000 })   -- retire it, after showing how it ended
   - `round_button{ icon, tone, size, selected, on_click }`;
   - `avatar{ src, initials }`, `artwork(src)`, `bars(tone)`, `dot{ tone, pulse }`.
 - **Allowed classes:** `items-*`, `justify-*`, `gap-0`…`gap-4`, `grow`, `truncate`, `text-center`, `opacity-*` and `hidden`. Type comes from the roles `text-display`, `text-title`, `text-subtitle` and `text-caption`. Color comes from `text-tint`, `text-text.*` and `text-status.*`.
+- **A ring around a button:** a `zstack` lays each later child over the first one's box. Center it with `ui.zstack({}, { ui.ring{...}, ui.hstack({ class = "items-center justify-center" }, { ui.round_button{...} }) })`.
 - **Time is in milliseconds since the Unix epoch** (`live.now()`). The bar moves clocks, rings and scrubbers by itself, so do not re-show an activity every second.
 - **Images** are paths inside the package, or files (also `file://` URIs) in a folder the plugin may read with `FsRead`.
 - **Limits:** 4 activities per plugin, 64 nodes per region, 32 KiB per activity. Showing the same activity again costs nothing.

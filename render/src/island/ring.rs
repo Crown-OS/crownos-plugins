@@ -10,9 +10,11 @@ use widgets::canvas;
 use super::{Scale, arc::arc_path};
 use crate::{nodes::Builder, style::tone_color};
 
+/// In the panel, a ring is as wide as a large round button, so a regular
+/// one sits inside it: a transfer's stop.
 const DIAMETER: Scale = Scale {
     compact: 18.0,
-    expanded: 36.0,
+    expanded: 44.0,
 };
 const STROKE_RATIO: f32 = 0.12;
 const TRACK_ALPHA: f32 = 0.25;
