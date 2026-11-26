@@ -81,4 +81,63 @@ function ui.select(props)
 	return { kind = "select", options = props.options or {}, selected = props.selected or 1, on_change = props.on_change }
 end
 
+-- Island parts: only valid in a live activity (live.show).
+
+function ui.mark(name, tone)
+	return { kind = "mark", name = name, tone = tone }
+end
+
+function ui.clock(props)
+	return {
+		kind = "clock",
+		since = props.since,
+		["until"] = props["until"],
+		frozen = props.frozen,
+		format = props.format,
+		class = props.class,
+	}
+end
+
+function ui.ring(props)
+	return { kind = "ring", value = props.value, from = props.from, to = props.to, drain = props.drain, tone = props.tone }
+end
+
+function ui.scrubber(props)
+	return {
+		kind = "scrubber",
+		duration = props.duration,
+		position = props.position,
+		playing = props.playing,
+		on_seek = props.on_seek,
+	}
+end
+
+function ui.round_button(props)
+	return {
+		kind = "round_button",
+		icon = props.icon,
+		tone = props.tone,
+		size = props.size,
+		selected = props.selected,
+		on_click = props.on_click,
+	}
+end
+
+function ui.avatar(props)
+	return { kind = "avatar", src = props.src, initials = props.initials }
+end
+
+function ui.artwork(src)
+	return { kind = "artwork", src = src }
+end
+
+function ui.bars(tone)
+	return { kind = "bars", tone = tone }
+end
+
+function ui.dot(props)
+	props = props or {}
+	return { kind = "dot", tone = props.tone, pulse = props.pulse }
+end
+
 return ui

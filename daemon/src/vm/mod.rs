@@ -7,6 +7,7 @@
 mod api;
 mod convert;
 mod host;
+mod image_roots;
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -14,12 +15,11 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crownplugin_model::{Kind, Limits, Package};
-use crownplugin_proto::Part;
 use crownplugin_view::UiEvent;
 use mlua::{Function, IntoLuaMulti, Lua, LuaOptions, StdLib, Table, Value, VmState};
 
 pub use api::Grants;
-pub use host::{Command, Host, Method};
+pub use host::{Command, HandlerKey, Host, LiveSpec, Method};
 
 /// What a script can read from its first line on.
 #[derive(Debug, Clone, Default)]
@@ -211,11 +211,11 @@ impl Vm {
         outcome
     }
 
-    pub fn ui_event(&mut self, widget: &str, part: Part, event: &UiEvent) -> Outcome {
+    pub fn ui_event(&mut self, target: &HandlerKey, event: &UiEvent) -> Outcome {
         let handler = self
             .host()
             .handlers
-            .get(&(widget.to_owned(), part))
+            .get(target)
             .and_then(|handlers| handlers.get(event.node().0 as usize).cloned().flatten());
         let Some(handler) = handler else {
             return Outcome::Ok;

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use calloop::timer::{TimeoutAction, Timer};
 use crownplugin_proto::plugind::{
-    BarChanged, EntitiesChanged, LauncherChanged, LockChanged, Logged, SearchAnswered,
+    BarChanged, EntitiesChanged, LauncherChanged, LiveChanged, LockChanged, Logged, SearchAnswered,
 };
 
 use super::{Daemon, Outbox};
@@ -97,6 +97,11 @@ impl Daemon {
         if outbox.launcher {
             emit(ipc.emit(&LauncherChanged {
                 snapshot: self.surfaces.launcher(),
+            }));
+        }
+        if outbox.live {
+            emit(ipc.emit(&LiveChanged {
+                snapshot: self.activities.snapshot(),
             }));
         }
         if outbox.entities {

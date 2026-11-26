@@ -1,29 +1,55 @@
 //! Luau node tables (built by the `ui` prelude) to [`Node`]s.
 
+mod island;
+
 use crownplugin_view::{ButtonVariant, Node, NodeId, Tone, parse_class};
 use mlua::{Function, Table, Value};
+
+use crate::vm::image_roots::ImageRoots;
 
 const MAX_NODES: usize = 2000;
 const MAX_DEPTH: usize = 32;
 
+/// What a tree is for, which decides the nodes it may hold.
+pub enum TreeKind {
+    /// A bar widget, a lock slot or a launcher tile.
+    Surface,
+    /// A theme's lock-screen layout, which may hold placeholders.
+    LockLayout,
+    /// A live activity's regions, which may hold island parts. Their images
+    /// must be inside these roots.
+    Live(ImageRoots),
+}
+
 /// Converts one tree, collecting the handlers of its interactive nodes in
-/// [`NodeId`] order.
+/// [`NodeId`] order. Convert all the regions of a live activity with one
+/// converter, so their node ids never meet.
 pub struct Converter {
     pub handlers: Vec<Option<Function>>,
     nodes: usize,
-    placeholders: bool,
+    kind: TreeKind,
 }
 
 fn error(message: impl Into<String>) -> mlua::Error {
     mlua::Error::runtime(message.into())
 }
 
+fn tone(name: &str) -> Tone {
+    match name {
+        "accent" => Tone::Accent,
+        "success" => Tone::Success,
+        "warning" => Tone::Warning,
+        "danger" => Tone::Danger,
+        _ => Tone::Neutral,
+    }
+}
+
 impl Converter {
-    pub fn new(placeholders: bool) -> Self {
+    pub fn new(kind: TreeKind) -> Self {
         Self {
             handlers: Vec::new(),
             nodes: 0,
-            placeholders,
+            kind,
         }
     }
 
@@ -106,13 +132,7 @@ impl Converter {
             "divider" => Node::Divider,
             "badge" => Node::Badge {
                 text: string("text")?,
-                tone: match string("tone")?.as_str() {
-                    "accent" => Tone::Accent,
-                    "success" => Tone::Success,
-                    "warning" => Tone::Warning,
-                    "danger" => Tone::Danger,
-                    _ => Tone::Neutral,
-                },
+                tone: tone(&string("tone")?),
             },
             "progress" => Node::Progress {
                 style,
@@ -166,7 +186,7 @@ impl Converter {
                     options,
                 }
             }
-            "placeholder" if self.placeholders => Node::Placeholder {
+            "placeholder" if matches!(self.kind, TreeKind::LockLayout) => Node::Placeholder {
                 name: string("name")?,
             },
             "placeholder" => {
@@ -174,6 +194,17 @@ impl Converter {
                     "ui.placeholder is only valid in a lock-screen layout",
                 ));
             }
+            other if island::KINDS.contains(&other) => match &self.kind {
+                TreeKind::Live(roots) => {
+                    let roots = roots.clone();
+                    Node::Island(island::part(self, &table, other, style, &roots)?)
+                }
+                TreeKind::Surface | TreeKind::LockLayout => {
+                    return Err(error(format!(
+                        "ui.{other} is only valid in a live activity (live.show)"
+                    )));
+                }
+            },
             other => return Err(error(format!("unknown ui node kind `{other}`"))),
         })
     }

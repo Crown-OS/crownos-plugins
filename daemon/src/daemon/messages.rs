@@ -1,11 +1,12 @@
 //! Results arriving from worker threads, the prompt thread and file watchers.
 
 use crownos_config::schema::{Decision, Plugins};
-use crownplugin_proto::{LogLevel, Part};
+use crownplugin_proto::LogLevel;
 use crownplugin_view::UiEvent;
 use mlua::{IntoLuaMulti, Lua, MultiValue, Value};
 
 use super::Daemon;
+use crate::vm::HandlerKey;
 
 #[derive(Debug)]
 pub enum Completion {
@@ -76,8 +77,7 @@ pub enum Message {
     DevChanged(String),
     UiEvent {
         plugin: String,
-        widget: String,
-        part: Part,
+        target: HandlerKey,
         event: UiEvent,
     },
 }
@@ -115,12 +115,11 @@ impl Daemon {
             Message::DevChanged(id) => self.debounce_reload(id),
             Message::UiEvent {
                 plugin,
-                widget,
-                part,
+                target,
                 event,
             } => {
                 if let Some(running) = self.running.get_mut(&plugin) {
-                    let outcome = running.vm.ui_event(&widget, part, &event);
+                    let outcome = running.vm.ui_event(&target, &event);
                     self.after_call(&plugin, outcome);
                 }
             }

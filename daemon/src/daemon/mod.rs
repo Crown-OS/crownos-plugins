@@ -6,6 +6,7 @@ mod commands;
 mod flush;
 mod install;
 mod lifecycle;
+mod live;
 mod messages;
 mod rpc;
 
@@ -17,6 +18,7 @@ use calloop::{LoopHandle, RegistrationToken};
 use crownos_ipc::adapter::calloop::CalloopService;
 use crownplugin_proto::LogLine;
 
+use crate::activities::Activities;
 use crate::compositor::Link;
 use crate::registry::Registry;
 use crate::store::Store;
@@ -46,6 +48,7 @@ pub struct Outbox {
     pub bar: bool,
     pub lock: bool,
     pub launcher: bool,
+    pub live: bool,
     pub entities: bool,
     /// Search answers, sent as soon as the loop is idle rather than batched.
     pub answers: Vec<crownplugin_proto::SearchResults>,
@@ -60,6 +63,7 @@ pub struct Daemon {
     pub store: Store,
     pub running: HashMap<String, Running>,
     pub surfaces: Surfaces,
+    pub activities: Activities,
     pub outbox: Outbox,
     pub parked: Vec<Parked>,
     pub prompting: BTreeSet<(String, String)>,
@@ -85,6 +89,7 @@ impl Daemon {
             store: Store::load(),
             running: HashMap::new(),
             surfaces: Surfaces::default(),
+            activities: Activities::default(),
             outbox: Outbox::default(),
             parked: Vec::new(),
             prompting: BTreeSet::new(),

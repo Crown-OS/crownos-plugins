@@ -1,5 +1,6 @@
 //! `crownplugind`: runs the active CrownOS theme and the enabled plugins.
 
+mod activities;
 mod changes;
 mod compositor;
 mod daemon;

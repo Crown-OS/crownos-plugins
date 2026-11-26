@@ -4,6 +4,7 @@
 mod core;
 mod desktop;
 mod launcher;
+mod live;
 mod system;
 mod ui;
 
@@ -68,5 +69,6 @@ pub fn install(lua: &Lua, package: &Package, grants: &Grants) -> mlua::Result<()
     launcher::install(lua)?;
     system::install(lua, grants)?;
     desktop::install(lua, grants)?;
+    live::install(lua, package, grants)?;
     Ok(())
 }

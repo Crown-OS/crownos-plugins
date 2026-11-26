@@ -228,6 +228,7 @@ impl Daemon {
         self.outbox.bar |= bar;
         self.outbox.lock |= lock;
         self.outbox.launcher |= self.surfaces.remove_tiles(id);
+        self.outbox.live |= self.activities.remove(id);
         self.schedule_flush();
     }
 

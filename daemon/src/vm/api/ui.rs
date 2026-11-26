@@ -5,8 +5,8 @@ use crownplugin_proto::Part;
 use mlua::{Lua, Table, Value};
 
 use super::{host, push};
-use crate::vm::Command;
-use crate::vm::convert::Converter;
+use crate::vm::convert::{Converter, TreeKind};
+use crate::vm::{Command, HandlerKey};
 
 const PRELUDE: &str = include_str!("../prelude.luau");
 
@@ -38,7 +38,7 @@ fn render(lua: &Lua, (widget, main, popup): (String, Value, Value)) -> mlua::Res
         Target::Lock | Target::Launcher => vec![(Part::Main, main)],
     };
     for (part, value) in parts {
-        let mut converter = Converter::new(false);
+        let mut converter = Converter::new(TreeKind::Surface);
         let tree = match value {
             Value::Nil => None,
             value => Some(converter.convert(value)?),
@@ -59,8 +59,10 @@ fn render(lua: &Lua, (widget, main, popup): (String, Value, Value)) -> mlua::Res
             },
         };
         host(lua, |host| {
-            host.handlers
-                .insert((widget.clone(), part), converter.handlers);
+            host.handlers.insert(
+                HandlerKey::Surface(widget.clone(), part),
+                converter.handlers,
+            );
             host.commands.push(command);
         })?;
     }
@@ -75,7 +77,11 @@ fn lock_layout(lua: &Lua, value: Value) -> mlua::Result<()> {
     }
     let tree = match value {
         Value::Nil => None,
-        value => Some(Converter::new(true).convert(value)?.into_display_only()),
+        value => Some(
+            Converter::new(TreeKind::LockLayout)
+                .convert(value)?
+                .into_display_only(),
+        ),
     };
     push(lua, Command::LockDecoration(tree))
 }

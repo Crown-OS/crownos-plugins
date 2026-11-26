@@ -121,7 +121,10 @@ fn render_queues_a_tree_and_keeps_its_handlers() {
     assert!(matches!(trees[0], Some(Node::HStack { children, .. }) if children.len() == 2));
 
     let click = crownplugin_view::UiEvent::Click(crownplugin_view::NodeId(0));
-    assert!(matches!(vm.ui_event("w", Part::Popup, &click), Outcome::Ok));
+    assert!(matches!(
+        vm.ui_event(&HandlerKey::Surface("w".into(), Part::Popup), &click),
+        Outcome::Ok
+    ));
     assert!(
         vm.take_commands()
             .iter()
@@ -175,7 +178,7 @@ fn timers_register_their_callbacks() {
 fn every_global_is_declared_in_the_type_definitions() {
     const TYPES: &str = include_str!("../../../types/crown.d.luau");
     let everything = r#"Network(hosts: ["example.com"]), Exec(programs: ["true"]), FsRead(Music),
-        FsWrite(Music), Notify, CompositorActions, WindowFeed, ThemeVisual"#;
+        FsWrite(Music), Notify, CompositorActions, WindowFeed, ThemeVisual, LiveActivities"#;
     let (_dir, vm, _) = start("", everything, &[]);
     let globals = [
         "ui",
@@ -192,6 +195,7 @@ fn every_global_is_declared_in_the_type_definitions() {
         "exec",
         "fs",
         "notify",
+        "live",
     ];
     for name in globals {
         assert!(
@@ -282,4 +286,81 @@ fn answering_for_an_undeclared_provider_fails() {
     assert!(
         matches!(vm.search("calc", "x"), Outcome::Failed(message) if message.contains("contributes.search"))
     );
+}
+
+const TIMER: &str = r#"
+    local paused = false
+    live.show("timer", {
+        title = "Timer",
+        tint = "amber",
+        compact = { leading = ui.mark("timer", "accent"), trailing = ui.clock({ ["until"] = live.now() + 22000, class = "text-tint" }) },
+        expanded = {
+            leading = ui.hstack({ class = "gap-2" }, {
+                ui.round_button({ icon = "pause", tone = "accent", on_click = function() paused = true; log.info("paused") end }),
+                ui.round_button({ icon = "x", on_click = function() live.stop("timer") end }),
+            }),
+            trailing = ui.clock({ ["until"] = live.now() + 22000, class = "text-display text-tint" }),
+        },
+    })
+    return {}
+"#;
+
+#[test]
+fn a_live_activity_queues_its_regions_and_answers_its_buttons() {
+    let (_dir, mut vm, outcome) = start(TIMER, "LiveActivities", &[]);
+    assert!(matches!(outcome, Outcome::Ok), "{outcome:?}");
+    let commands = vm.take_commands();
+    let Some(Command::ShowLive { id, spec }) = commands.first() else {
+        panic!("expected a live activity, got {commands:?}");
+    };
+    assert_eq!(id, "timer");
+    assert_eq!(spec.tint, crownplugin_proto::Tint::Amber);
+    let shown: Vec<_> = spec.regions.iter().map(|(region, _)| region).collect();
+    use crownplugin_view::island::Region;
+    assert_eq!(
+        shown,
+        [
+            Region::CompactLeading,
+            Region::CompactTrailing,
+            Region::ExpandedLeading,
+            Region::ExpandedTrailing
+        ]
+    );
+
+    let stop = crownplugin_view::UiEvent::Click(crownplugin_view::NodeId(1));
+    assert!(matches!(
+        vm.ui_event(&HandlerKey::Live("timer".into()), &stop),
+        Outcome::Ok
+    ));
+    assert!(vm.take_commands().iter().any(|command| matches!(
+        command,
+        Command::StopLive { id, linger } if id == "timer" && linger.is_zero()
+    )));
+}
+
+#[test]
+fn live_activities_need_the_capability() {
+    let (_dir, _vm, outcome) = start(TIMER, "", &[]);
+    assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");
+}
+
+#[test]
+fn the_island_keeps_its_design_language() {
+    let framed = r#"live.show("x", { title = "X", compact = { trailing = ui.text("hi", "bg-surface.raised") } })"#;
+    let (_dir, _vm, outcome) = start(framed, "LiveActivities", &[]);
+    assert!(matches!(outcome, Outcome::Failed(message) if message.contains("compact_trailing")));
+
+    let chip_input = r#"live.show("x", { title = "X", compact = { trailing = ui.round_button({ icon = "x" }) } })"#;
+    let (_dir, _vm, outcome) = start(chip_input, "LiveActivities", &[]);
+    assert!(matches!(outcome, Outcome::Failed(message) if message.contains("takes input")));
+
+    let island_in_bar = r#"ui.render("w", ui.ring({ value = 0.5 }))"#;
+    let (_dir, _vm, outcome) = start(island_in_bar, "LiveActivities", &[]);
+    assert!(
+        matches!(outcome, Outcome::Failed(message) if message.contains("only valid in a live activity"))
+    );
+
+    let stray_image = r#"live.show("x", { title = "X", minimal = ui.artwork("/etc/hostname") })"#;
+    let (_dir, _vm, outcome) = start(stray_image, "LiveActivities", &[]);
+    assert!(matches!(outcome, Outcome::Failed(message) if message.contains("outside the package")));
 }

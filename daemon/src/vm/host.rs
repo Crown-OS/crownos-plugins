@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crownplugin_model::{LockSlotPosition, Manifest, Package, SettingValue, UserDir};
-use crownplugin_proto::{LogLevel, Part, SearchHit};
+use crownplugin_proto::{LogLevel, Part, Regions, SearchHit, Tint, Urgency};
 use crownplugin_view::Node;
 use mlua::Function;
 
@@ -13,6 +13,24 @@ use crate::feeds::system::Sampler;
 pub enum Method {
     Get,
     Post,
+}
+
+/// Whose handlers a node id indexes.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum HandlerKey {
+    /// One part of a bar widget, lock slot or launcher tile.
+    Surface(String, Part),
+    /// Every region of one live activity.
+    Live(String),
+}
+
+/// A live activity as a script states it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveSpec {
+    pub title: String,
+    pub urgency: Urgency,
+    pub tint: Tint,
+    pub regions: Regions,
 }
 
 /// Something a script asked for; the daemon decides whether and how.
@@ -85,6 +103,20 @@ pub enum Command {
         value: SettingValue,
     },
     Log(LogLevel, String),
+    ShowLive {
+        id: String,
+        spec: Box<LiveSpec>,
+    },
+    /// Open the activity's panel by itself; `hold` keeps it open while the
+    /// activity asks for attention.
+    AlertLive {
+        id: String,
+        hold: bool,
+    },
+    StopLive {
+        id: String,
+        linger: Duration,
+    },
 }
 
 /// Per-VM state the script-facing functions can reach.
@@ -92,8 +124,9 @@ pub struct Host {
     pub dir: PathBuf,
     pub is_theme: bool,
     pub commands: Vec<Command>,
-    /// Handlers of the latest tree of each surface, indexed by node id.
-    pub handlers: HashMap<(String, Part), Vec<Option<Function>>>,
+    /// Handlers of the latest tree of each surface and live activity,
+    /// indexed by node id.
+    pub handlers: HashMap<HandlerKey, Vec<Option<Function>>>,
     pub timers: HashMap<u32, Function>,
     pub requests: HashMap<u32, Function>,
     pub listeners: HashMap<String, Vec<Function>>,

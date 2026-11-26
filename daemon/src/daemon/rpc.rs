@@ -11,6 +11,7 @@ use crownplugin_proto::{
 
 use super::{Daemon, Message};
 use crate::store;
+use crate::vm::HandlerKey;
 
 fn not_found(id: &str) -> RemoteError {
     RemoteError::handler(format!("`{id}` is not installed"))
@@ -80,8 +81,7 @@ impl Handler for Daemon {
         }
         let _ = self.sender.send(Message::UiEvent {
             plugin: surface.plugin,
-            widget: surface.widget,
-            part: surface.part,
+            target: HandlerKey::Surface(surface.widget, surface.part),
             event,
         });
     }
@@ -97,10 +97,19 @@ impl Handler for Daemon {
     }
 
     fn attach_live(&mut self) -> Result<LiveSnapshot, RemoteError> {
-        Ok(LiveSnapshot::default())
+        Ok(self.activities.snapshot())
     }
 
-    fn live_event(&mut self, _key: LiveKey, _rev: u32, _event: UiEvent) {}
+    fn live_event(&mut self, key: LiveKey, rev: u32, event: UiEvent) {
+        if self.activities.current_rev(&key.plugin, &key.id) != Some(rev) {
+            return;
+        }
+        let _ = self.sender.send(Message::UiEvent {
+            plugin: key.plugin,
+            target: HandlerKey::Live(key.id),
+            event,
+        });
+    }
 
     fn attach_launcher(&mut self) -> Result<LauncherSnapshot, RemoteError> {
         Ok(self.surfaces.launcher())

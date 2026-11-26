@@ -161,7 +161,7 @@ pub fn exec(sender: Sender<Message>, entity: &str, request: u32, argv: Vec<Strin
     });
 }
 
-fn base(dir: UserDir) -> Option<PathBuf> {
+pub fn base(dir: UserDir) -> Option<PathBuf> {
     match dir {
         UserDir::Home => dirs::home_dir(),
         UserDir::Documents => dirs::document_dir(),

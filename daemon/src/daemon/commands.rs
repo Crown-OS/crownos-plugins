@@ -278,6 +278,12 @@ impl Daemon {
             }
             Command::SetSetting { key, value } => self.set_setting_from_script(id, key, value),
             Command::Log(level, message) => self.log(id, level, message),
+            Command::ShowLive { .. } | Command::AlertLive { .. } | Command::StopLive { .. } => {
+                let capability = self.declared(id, |c| *c == Capability::LiveActivities);
+                if let Some(command) = self.gated(id, capability, command) {
+                    self.live(id, command);
+                }
+            }
         }
     }
 

@@ -52,6 +52,26 @@ declare ui: {
 	-- "lock.power" is reserved and currently draws nothing.
 	placeholder: (name: string) -> Node,
 
+	-- Island parts: only valid in live.show. Times are milliseconds since
+	-- the Unix epoch (see live.now); the bar keeps clocks, rings and
+	-- scrubbers moving by itself.
+	-- A system mark ("call", "timer", "music", "screen", ...) or a Lucide icon.
+	mark: (name: string, tone: Tone?) -> Node,
+	-- Exactly one of since, until or frozen (a span in ms). format "relative"
+	-- reads "In 5 min" / "2 min ago"; the default reads "0:42".
+	clock: (props: { since: number?, ["until"]: number?, frozen: number?, format: ("timer" | "relative")?, class: Class? }) -> Node,
+	-- value (0..1), or from and to; drain empties it toward `to`.
+	ring: (props: { value: number?, from: number?, to: number?, drain: boolean?, tone: Tone? }) -> Node,
+	-- Expanded regions only. on_seek gets the fraction (0..1) the user chose.
+	scrubber: (props: { duration: number, position: number?, playing: boolean?, on_seek: ((fraction: number) -> ())? }) -> Node,
+	-- Expanded regions only. icon is a Lucide name; a selected button is white.
+	round_button: (props: { icon: string, tone: Tone?, size: ("regular" | "large")?, selected: boolean?, on_click: (() -> ())? }) -> Node,
+	-- src: a path inside the package, or a file in a folder the plugin may read.
+	avatar: (props: { src: string?, initials: string? }) -> Node,
+	artwork: (src: string) -> Node,
+	bars: (tone: Tone?) -> Node,
+	dot: (props: { tone: Tone?, pulse: boolean? }?) -> Node,
+
 	-- Draw a widget declared in contributes.bar (pill + optional popup), a
 	-- slot declared in contributes.lock (main only; inputs are stripped) or a
 	-- tile declared in contributes.launcher (main only, drawn on glass).
@@ -153,6 +173,32 @@ declare fs: {
 	read: (folder: string, path: string, callback: (text: string?, error: string?) -> ()) -> (),
 	list: (folder: string, path: string, callback: (names: { string }?, error: string?) -> ()) -> (),
 	write: ((folder: string, path: string, text: string, callback: ((ok: boolean?, error: string?) -> ())?) -> ())?,
+}?
+
+-- LiveActivities (sensitive): live activities in the bar, after the Dynamic
+-- Island. The bar draws the black capsule, the panel, the type and the
+-- colors; regions only place content, with the island parts above and the
+-- classes items-*, justify-*, gap (up to 4), grow, truncate, text-center,
+-- opacity, text-display|title|subtitle|caption, text-tint and text-<text.*|status.*>.
+-- compact and minimal regions take no input. At most 4 activities per plugin.
+export type LiveActivity = {
+	title: string,
+	urgency: ("ambient" | "active" | "attention")?,
+	tint: ("neutral" | "coral" | "blue" | "green" | "amber" | "red" | "violet")?,
+	compact: { leading: Node?, trailing: Node? }?,
+	minimal: Node?,
+	expanded: { leading: Node?, trailing: Node?, center: Node?, bottom: Node? }?,
+}
+
+declare live: {
+	-- Show or update an activity. The same statement again costs nothing.
+	show: (id: string, activity: LiveActivity) -> (),
+	-- Open the activity's panel by itself; hold keeps it open while the
+	-- activity's urgency is "attention", as for an incoming call.
+	alert: (id: string, options: { hold: boolean? }?) -> (),
+	-- linger (ms, at most 30000) keeps it shown to say how it ended.
+	stop: (id: string, options: { linger: number? }?) -> (),
+	now: () -> number,
 }?
 
 -- Notify (sensitive).
