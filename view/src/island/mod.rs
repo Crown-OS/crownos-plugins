@@ -36,6 +36,7 @@ pub const SYSTEM_MARKS: &[&str] = &[
     "mirror",
     "external-display",
     "phone",
+    "claude",
 ];
 
 /// A text role. The host sets the size and weight of each.
