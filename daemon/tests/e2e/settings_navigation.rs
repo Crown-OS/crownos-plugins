@@ -289,3 +289,62 @@ fn open_settings_processes_are_bounded_until_one_closes() -> Result<()> {
     // Every process must have written its record before the root is removed.
     eventually(|| Ok(fixture.launches()?.len() >= started))
 }
+
+/// Use a real Settings build and a private nested Crownpositor. Keep the
+/// daemon on its throwaway bus. Only the launched window gets the display.
+#[test]
+#[ignore = "set CROWN_TEST_SETTINGS and CROWN_TEST_WAYLAND_SOCKET to absolute paths"]
+fn approved_shortcuts_start_settings_and_reuse_the_window() -> Result<()> {
+    use std::os::unix::fs::FileTypeExt;
+    use std::path::PathBuf;
+
+    let settings =
+        PathBuf::from(std::env::var_os("CROWN_TEST_SETTINGS").context("Settings binary")?);
+    let socket =
+        PathBuf::from(std::env::var_os("CROWN_TEST_WAYLAND_SOCKET").context("test socket")?);
+    ensure!(settings.is_absolute() && settings.is_file());
+    ensure!(socket.is_absolute() && socket.metadata()?.file_type().is_socket());
+    let mut fixture = Fixture::start(SETTINGS)?;
+    let root = fixture.daemon.root.path().to_path_buf();
+    std::fs::write(
+        root.join("bin/crownsettings"),
+        r#"#!/bin/sh
+set -eu
+export WAYLAND_DISPLAY="$CROWN_TEST_WAYLAND_SOCKET" HOME="$FAKE_ROOT"
+export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent/system
+export CROWN_CONFIG_LAYERS="$FAKE_ROOT/defaults" LIBGL_ALWAYS_SOFTWARE=1
+case "$1" in
+    sound)
+        WAYLAND_DEBUG=client "$CROWN_TEST_SETTINGS" "$@" 2>"$FAKE_ROOT/trace" &
+        owner=$!
+        while [ -d "$FAKE_ROOT" ] && [ ! -e "$FAKE_ROOT/close" ] && kill -0 "$PPID" && kill -0 "$owner"; do
+            sleep 0.05
+        done
+        kill "$owner" || exit 1
+        wait "$owner" || :
+        touch "$FAKE_ROOT/closed"
+        ;;
+    display)
+        timeout 5 "$CROWN_TEST_SETTINGS" "$@"
+        touch "$FAKE_ROOT/forwarded"
+        ;;
+esac
+"#,
+    )?;
+    fixture.decide(Decision::Granted)?;
+    fixture.open("sound")?;
+    fixture.wait_for_log("opened sound: true", 1)?;
+    let trace = root.join("trace");
+    eventually(|| {
+        if !trace.exists() {
+            return Ok(false);
+        }
+        let log = std::fs::read_to_string(&trace)?;
+        Ok(log.contains("set_app_id(\"crownsettings\")") && log.contains("attach(wl_buffer"))
+    })?;
+    fixture.open("display")?;
+    fixture.wait_for_log("opened display: true", 1)?;
+    eventually(|| Ok(root.join("forwarded").exists()))?;
+    std::fs::write(root.join("close"), "")?;
+    eventually(|| Ok(root.join("closed").exists()))
+}
