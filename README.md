@@ -17,7 +17,7 @@ Both are a folder holding a RON manifest and sandboxed Luau, so an AI can write 
 | `cli` → `crownplugin` | `new`, `validate`, `pack`, `install`, `dev`, `list`, `enable`, `theme`, `logs`, `set`, `grant`, `skill` |
 | `sysassets` → `crownplugin-sysassets` | The pkexec helper that installs a theme's cursors and fonts system-wide |
 
-`types/crown.d.luau` holds the typed script API. `skill/SKILL.md` is the authoring guide for coding agents (`crownplugin skill` installs both). `examples/` has a theme and five plugins.
+`types/crown.d.luau` holds the typed script API. `skill/SKILL.md` is the authoring guide for coding agents (`crownplugin skill` installs both). `examples/` has a theme and six plugins.
 
 ## How it works
 

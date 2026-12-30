@@ -457,3 +457,38 @@ fn opening_settings_needs_the_program_in_the_exec_list() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+fn settings_shortcuts(denied: &[&str]) -> anyhow::Result<Vm> {
+    let dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/settings-shortcuts");
+    let package = Package::load(&dir)?;
+    let grants = Grants {
+        declared: package.manifest.capabilities(),
+        denied: denied.iter().map(|key| (*key).to_owned()).collect(),
+    };
+    let (vm, outcome) = Vm::start(&package, &grants, Seed::default())?;
+    assert!(matches!(outcome, Outcome::Ok), "{outcome:?}");
+    vm.take_commands();
+    Ok(vm)
+}
+
+#[test]
+fn the_settings_shortcuts_example_opens_its_pages_and_survives_a_denial() -> anyhow::Result<()> {
+    let popup = HandlerKey::Surface("shortcuts".into(), Part::Popup);
+    let first = crownplugin_view::UiEvent::Click(crownplugin_view::NodeId(0));
+
+    let mut allowed = settings_shortcuts(&[])?;
+    for (index, expected) in [(0, "sound"), (1, "display"), (2, "network")] {
+        let click = crownplugin_view::UiEvent::Click(crownplugin_view::NodeId(index));
+        assert!(matches!(allowed.ui_event(&popup, &click), Outcome::Ok));
+        assert!(matches!(
+            allowed.take_commands().as_slice(),
+            [Command::OpenSettings { page, .. }] if page.slug() == expected
+        ));
+    }
+
+    let mut denied = settings_shortcuts(&["exec"])?;
+    assert!(matches!(denied.ui_event(&popup, &first), Outcome::Ok));
+    assert!(denied.take_commands().is_empty());
+    Ok(())
+}
