@@ -317,6 +317,7 @@ case "$1" in
     sound)
         WAYLAND_DEBUG=client "$CROWN_TEST_SETTINGS" "$@" 2>"$FAKE_ROOT/trace" &
         owner=$!
+        echo "$owner" >"$FAKE_ROOT/owner"
         while [ -d "$FAKE_ROOT" ] && [ ! -e "$FAKE_ROOT/close" ] && kill -0 "$PPID" && kill -0 "$owner"; do
             sleep 0.05
         done
@@ -325,7 +326,8 @@ case "$1" in
         touch "$FAKE_ROOT/closed"
         ;;
     display)
-        timeout 5 "$CROWN_TEST_SETTINGS" "$@"
+        WAYLAND_DEBUG=client timeout 5 "$CROWN_TEST_SETTINGS" "$@" 2>"$FAKE_ROOT/second"
+        kill -0 "$(cat "$FAKE_ROOT/owner")"
         touch "$FAKE_ROOT/forwarded"
         ;;
 esac
@@ -342,9 +344,18 @@ esac
         let log = std::fs::read_to_string(&trace)?;
         Ok(log.contains("set_app_id(\"crownsettings\")") && log.contains("attach(wl_buffer"))
     })?;
+    let frames = std::fs::read_to_string(&trace)?
+        .matches("attach(wl_buffer")
+        .count();
     fixture.open("display")?;
     fixture.wait_for_log("opened display: true", 1)?;
     eventually(|| Ok(root.join("forwarded").exists()))?;
+    ensure!(!std::fs::read_to_string(root.join("second"))?.contains("get_toplevel"));
+    eventually(|| {
+        let log = std::fs::read_to_string(&trace)?;
+        Ok(log.matches("attach(wl_buffer").count() > frames
+            && log.matches("get_toplevel").count() == 1)
+    })?;
     std::fs::write(root.join("close"), "")?;
     eventually(|| Ok(root.join("closed").exists()))
 }
