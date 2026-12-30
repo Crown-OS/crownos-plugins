@@ -162,9 +162,15 @@ declare http: {
 	post: (url: string, body: string, callback: ((response: { status: number, body: string }?, error: string?) -> ())?) -> (),
 }?
 
+export type SettingsPage = "sound" | "display" | "network" | "battery" | "bluetooth" | "appearance" | "cross-device"
+
 -- Exec (dangerous): only the programs the manifest lists; 10 s limit.
 declare exec: {
 	run: (argv: { string }, callback: ((result: { code: number, stdout: string, stderr: string }?, error: string?) -> ())?) -> (),
+	-- Only when the manifest's programs include "crownsettings". Opens Settings
+	-- at one page; the window has no time limit. Any other page is a script
+	-- error. `started` does not mean that the window is visible yet.
+	open_settings: ((page: SettingsPage, callback: ((started: boolean?, error: string?) -> ())?) -> ())?,
 }?
 
 -- FsRead / FsWrite (sensitive / dangerous). folder: "home" | "documents" |

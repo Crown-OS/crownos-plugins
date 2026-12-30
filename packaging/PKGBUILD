@@ -2,9 +2,9 @@
 #
 # Builds the checkout this file lives in, so run makepkg from packaging/ with
 # the sibling path dependencies checked out next to the repository, as
-# .github/workflows/release.yml does: ../crownos-config, ../crownos-ipc,
-# ../crownos-protocols, ../crownpositor and ../crownui (plus whatever those
-# path-depend on).
+# .github/workflows/release.yml does: ../crownos-actions, ../crownos-config,
+# ../crownos-ipc, ../crownos-protocols, ../crownpositor and ../crownui (plus
+# whatever those path-depend on).
 
 pkgname=crownos-plugins
 pkgver=0.1.0

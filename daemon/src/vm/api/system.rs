@@ -1,5 +1,6 @@
 //! Gated: network, programs, files and notifications.
 
+use crownos_actions_core::settings::{OPEN_PAGE, Page};
 use crownplugin_model::{Capability, UserDir};
 use mlua::{Function, Lua, Table};
 
@@ -63,7 +64,16 @@ fn install_http(lua: &Lua) -> mlua::Result<()> {
     )
 }
 
-fn install_exec(lua: &Lua) -> mlua::Result<()> {
+fn settings_page(slug: &str) -> mlua::Result<Page> {
+    Page::parse(slug).ok_or_else(|| {
+        mlua::Error::runtime(format!(
+            "unknown Settings page `{slug}`; use one of {}",
+            Page::ALL.map(Page::slug).join(", ")
+        ))
+    })
+}
+
+fn install_exec(lua: &Lua, capability: &Capability) -> mlua::Result<()> {
     let exec = namespace(lua, "exec")?;
     exec.set(
         "run",
@@ -76,7 +86,20 @@ fn install_exec(lua: &Lua) -> mlua::Result<()> {
                 host.commands.push(Command::Exec { request, argv });
             })
         })?,
-    )
+    )?;
+    if capability.runs(OPEN_PAGE.application) {
+        exec.set(
+            "open_settings",
+            lua.create_function(|lua, (slug, callback): (String, Option<Function>)| {
+                let page = settings_page(&slug)?;
+                host(lua, |host| {
+                    let request = host.request(callback);
+                    host.commands.push(Command::OpenSettings { request, page });
+                })
+            })?,
+        )?;
+    }
+    Ok(())
 }
 
 fn install_fs(lua: &Lua, grants: &Grants) -> mlua::Result<()> {
@@ -150,11 +173,10 @@ pub fn install(lua: &Lua, grants: &Grants) -> mlua::Result<()> {
     {
         install_http(lua)?;
     }
-    if grants
-        .find(|capability| matches!(capability, Capability::Exec { .. }))
-        .is_some()
+    if let Some(capability) =
+        grants.find(|capability| matches!(capability, Capability::Exec { .. }))
     {
-        install_exec(lua)?;
+        install_exec(lua, capability)?;
     }
     if !grants.dirs(false).is_empty() || !grants.dirs(true).is_empty() {
         install_fs(lua, grants)?;

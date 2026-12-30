@@ -177,7 +177,7 @@ fn timers_register_their_callbacks() {
 #[test]
 fn every_global_is_declared_in_the_type_definitions() {
     const TYPES: &str = include_str!("../../../types/crown.d.luau");
-    let everything = r#"Network(hosts: ["example.com"]), Exec(programs: ["true"]), FsRead(Music),
+    let everything = r#"Network(hosts: ["example.com"]), Exec(programs: ["crownsettings"]), FsRead(Music),
         FsWrite(Music), Notify, CompositorActions, WindowFeed, ThemeVisual, LiveActivities"#;
     let (_dir, vm, _) = start("", everything, &[]);
     let globals = [
@@ -383,4 +383,112 @@ fn the_focus_timer_example_starts_a_live_activity() {
         vm.ui_event(&HandlerKey::Live("focus".into()), &pause),
         Outcome::Ok
     ));
+}
+
+const OPENER: &str = r#"return { on_activate = function(_, page) exec.open_settings(page) end }"#;
+const SETTINGS_PROGRAM: &str = r#"Exec(programs: ["crownsettings"])"#;
+
+#[test]
+fn every_listed_settings_page_queues_a_typed_request() {
+    use crownos_actions_core::settings::Page;
+    const TYPES: &str = include_str!("../../../types/crown.d.luau");
+    let (_dir, mut vm, _) = start(OPENER, SETTINGS_PROGRAM, &[]);
+    for page in Page::ALL {
+        assert!(matches!(vm.activate("p", page.slug()), Outcome::Ok));
+        assert!(matches!(
+            vm.take_commands().as_slice(),
+            [Command::OpenSettings { page: queued, .. }] if *queued == page
+        ));
+        assert!(
+            TYPES.contains(&format!("\"{}\"", page.slug())),
+            "`{}` is missing from SettingsPage",
+            page.slug()
+        );
+    }
+}
+
+#[test]
+fn an_unknown_settings_page_is_a_script_error_and_queues_nothing() {
+    for page in [
+        "",
+        "--plugin",
+        "--plugin=x",
+        "about",
+        "sound ",
+        "sound --plugin x",
+        "crown://settings/sound",
+        "sound; id",
+    ] {
+        let (_dir, mut vm, _) = start(OPENER, SETTINGS_PROGRAM, &[]);
+        assert!(
+            matches!(vm.activate("p", page), Outcome::Failed(message) if message.contains("unknown Settings page")),
+            "{page}"
+        );
+        assert!(vm.take_commands().is_empty(), "{page}");
+    }
+}
+
+#[test]
+fn opening_settings_needs_the_program_in_the_exec_list() -> anyhow::Result<()> {
+    for (capabilities, denied, available) in [
+        (SETTINGS_PROGRAM, None, true),
+        (SETTINGS_PROGRAM, Some("exec"), false),
+        ("", None, false),
+        ("CompositorActions", None, false),
+        (r#"Exec(programs: ["true"])"#, None, false),
+        // The user is asked about one list only.
+        (
+            r#"Exec(programs: ["aplay"]), Exec(programs: ["crownsettings"])"#,
+            None,
+            false,
+        ),
+    ] {
+        let (_dir, vm, _) = start("", capabilities, denied.as_slice());
+        let open_settings: mlua::Value = vm
+            .lua()
+            .load("return exec and exec.open_settings")
+            .eval()
+            .map_err(lua_error)?;
+        assert_eq!(
+            !open_settings.is_nil(),
+            available,
+            "[{capabilities}] without {denied:?}"
+        );
+    }
+    Ok(())
+}
+
+fn settings_shortcuts(denied: &[&str]) -> anyhow::Result<Vm> {
+    let dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/settings-shortcuts");
+    let package = Package::load(&dir)?;
+    let grants = Grants {
+        declared: package.manifest.capabilities(),
+        denied: denied.iter().map(|key| (*key).to_owned()).collect(),
+    };
+    let (vm, outcome) = Vm::start(&package, &grants, Seed::default())?;
+    assert!(matches!(outcome, Outcome::Ok), "{outcome:?}");
+    vm.take_commands();
+    Ok(vm)
+}
+
+#[test]
+fn the_settings_shortcuts_example_opens_its_pages_and_survives_a_denial() -> anyhow::Result<()> {
+    let popup = HandlerKey::Surface("shortcuts".into(), Part::Popup);
+    let first = crownplugin_view::UiEvent::Click(crownplugin_view::NodeId(0));
+
+    let mut allowed = settings_shortcuts(&[])?;
+    for (index, expected) in [(0, "sound"), (1, "display"), (2, "network")] {
+        let click = crownplugin_view::UiEvent::Click(crownplugin_view::NodeId(index));
+        assert!(matches!(allowed.ui_event(&popup, &click), Outcome::Ok));
+        assert!(matches!(
+            allowed.take_commands().as_slice(),
+            [Command::OpenSettings { page, .. }] if page.slug() == expected
+        ));
+    }
+
+    let mut denied = settings_shortcuts(&["exec"])?;
+    assert!(matches!(denied.ui_event(&popup, &first), Outcome::Ok));
+    assert!(denied.take_commands().is_empty());
+    Ok(())
 }

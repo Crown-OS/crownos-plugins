@@ -4,32 +4,71 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
+use anyhow::{Context, Result};
 use crownplugin_proto::{Host, SettingValue, Source, plugind};
 
 const TIMEOUT: Option<Duration> = Some(Duration::from_secs(20));
 
+/// The session bus socket in the root. Nothing serves it unless a test does.
+const BUS: &str = "bus";
+
 struct Daemon {
     child: Child,
+    command: Command,
     root: tempfile::TempDir,
     client: plugind::Client,
 }
 
 impl Drop for Daemon {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        stop(&mut self.child);
+    }
+}
+
+fn stop(child: &mut Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+fn connect(sockets: &Path) -> Result<plugind::Client> {
+    let started = Instant::now();
+    loop {
+        match plugind::Client::connect_in(sockets) {
+            Ok(client) => return Ok(client),
+            Err(_) if started.elapsed() < Duration::from_secs(10) => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(error) => return Err(error).context("daemon never listened"),
+        }
+    }
+}
+
+fn launch(command: &mut Command, root: &Path) -> Result<(Child, plugind::Client)> {
+    let mut child = command.spawn().context("starting the daemon")?;
+    match connect(&root.join("run/crownos")) {
+        Ok(client) => Ok((child, client)),
+        Err(error) => {
+            stop(&mut child);
+            Err(error)
+        }
     }
 }
 
 impl Daemon {
     fn start() -> Self {
-        let root = tempfile::Builder::new()
-            .prefix("cp")
-            .tempdir_in("/tmp")
-            .expect("tempdir");
+        match Self::start_with(|_, _| Ok(())) {
+            Ok(daemon) => daemon,
+            Err(error) => panic!("{error:#}"),
+        }
+    }
+
+    /// `prepare` gets the throwaway root and the command before it runs.
+    fn start_with(prepare: impl FnOnce(&Path, &mut Command) -> Result<()>) -> Result<Self> {
+        let root = tempfile::Builder::new().prefix("cp").tempdir_in("/tmp")?;
         let dir = |name: &str| root.path().join(name);
-        std::fs::create_dir_all(dir("run")).expect("runtime dir");
-        let child = Command::new(env!("CARGO_BIN_EXE_crownplugind"))
+        std::fs::create_dir_all(dir("run"))?;
+        let mut command = Command::new(env!("CARGO_BIN_EXE_crownplugind"));
+        command
             .env("XDG_RUNTIME_DIR", dir("run"))
             .env("CROWN_CONFIG_DIR", dir("config"))
             .env("CROWN_DATA_DIR", dir("data"))
@@ -38,28 +77,25 @@ impl Daemon {
             .env("XDG_DATA_HOME", dir("xdg-data"))
             .env(
                 "DBUS_SESSION_BUS_ADDRESS",
-                format!("unix:path={}", dir("no-bus").display()),
+                format!("unix:path={}", dir(BUS).display()),
             )
             .env("RUST_LOG", "warn")
-            .env_remove("WAYLAND_DISPLAY")
-            .spawn()
-            .expect("daemon starts");
-        let sockets = dir("run").join("crownos");
-        let started = Instant::now();
-        let client = loop {
-            match plugind::Client::connect_in(&sockets) {
-                Ok(client) => break client,
-                Err(_) if started.elapsed() < Duration::from_secs(10) => {
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                Err(error) => panic!("daemon never listened: {error}"),
-            }
-        };
-        Self {
+            .env_remove("WAYLAND_DISPLAY");
+        prepare(root.path(), &mut command)?;
+        let (child, client) = launch(&mut command, root.path())?;
+        Ok(Self {
             child,
+            command,
             root,
             client,
-        }
+        })
+    }
+
+    /// Kill the daemon and start it again on the same files.
+    fn restart(&mut self) -> Result<()> {
+        stop(&mut self.child);
+        (self.child, self.client) = launch(&mut self.command, self.root.path())?;
+        Ok(())
     }
 
     fn config(&self, section: &str) -> String {
@@ -79,6 +115,11 @@ macro_rules! call {
         $daemon.client.wait(pending, TIMEOUT)
     }};
 }
+
+#[path = "e2e/portal.rs"]
+mod portal;
+#[path = "e2e/settings_navigation.rs"]
+mod settings_navigation;
 
 fn example(name: &str) -> Source {
     let path: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))

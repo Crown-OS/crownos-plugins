@@ -12,6 +12,7 @@ mod rpc;
 
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use calloop::channel::Sender;
 use calloop::{LoopHandle, RegistrationToken};
@@ -75,6 +76,9 @@ pub struct Daemon {
     pub dark_mode: bool,
     /// The launcher's latest query; answers to any other are stale.
     pub search_query: String,
+    /// One extra reference for each Settings process that a plugin started
+    /// and that still runs.
+    pub settings_processes: Arc<()>,
 }
 
 impl Daemon {
@@ -99,6 +103,7 @@ impl Daemon {
             entities_revision: 0,
             dark_mode: crownos_config::load::<crownos_config::Appearance>("appearance").dark_mode,
             search_query: String::new(),
+            settings_processes: Arc::default(),
         }
     }
 }
