@@ -155,6 +155,11 @@ impl Capability {
         }
     }
 
+    /// Whether this is an `Exec` that lists `program`.
+    pub fn runs(&self, program: &str) -> bool {
+        matches!(self, Self::Exec { programs } if programs.iter().any(|listed| listed == program))
+    }
+
     /// What the user is asked to allow.
     pub fn summary(&self) -> String {
         match self {
@@ -212,6 +217,17 @@ mod tests {
             Level::Dangerous
         );
         assert_eq!(Capability::Keybinds.level(), Level::Dangerous);
+    }
+
+    #[test]
+    fn only_exec_runs_programs_and_only_the_listed_ones() {
+        let exec = Capability::Exec {
+            programs: vec!["crownsettings".into()],
+        };
+        assert!(exec.runs("crownsettings"));
+        assert!(!exec.runs("crownsettings --plugin"));
+        assert!(!exec.runs("/tmp/crownsettings"));
+        assert!(!Capability::CompositorActions.runs("crownsettings"));
     }
 
     #[test]

@@ -1,8 +1,10 @@
 //! Carrying out what scripts ask for, after checking they may.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use calloop::timer::{TimeoutAction, Timer};
+use crownos_actions_core::settings::OPEN_PAGE;
 use crownos_config::schema::Decision;
 use crownplugin_model::{Capability, ConfigAccess, Level, Manifest, config_access};
 use crownplugin_proto::LogLevel;
@@ -21,6 +23,10 @@ pub enum Permit {
 
 /// Programs and actions no plugin may reach through the compositor.
 const REFUSED_ACTIONS: [&str; 3] = ["quit", "switch-vt", "spawn"];
+
+/// Settings processes that plugins may keep open together. They have no time
+/// limit, so a script in a loop needs a different bound.
+const MAX_SETTINGS_PROCESSES: usize = 4;
 
 impl Daemon {
     fn declared(&self, id: &str, matches: impl Fn(&Capability) -> bool) -> Option<Capability> {
@@ -91,6 +97,7 @@ impl Daemon {
         let request = match command {
             Command::Http { request, .. }
             | Command::Exec { request, .. }
+            | Command::OpenSettings { request, .. }
             | Command::ReadFile { request, .. }
             | Command::ListDir { request, .. }
             | Command::WriteFile { request, .. } => Some(*request),
@@ -187,6 +194,29 @@ impl Daemon {
                                 "{} is not in the manifest's programs",
                                 argv[0]
                             )),
+                        );
+                    }
+                }
+            }
+            Command::OpenSettings { .. } => {
+                // Only one `Exec` counts, as for `exec.run`: the prompt named
+                // its programs, and the grant covers no other list.
+                let capability = self
+                    .declared(id, |c| matches!(c, Capability::Exec { .. }))
+                    .filter(|capability| capability.runs(OPEN_PAGE.application));
+                if let Some(Command::OpenSettings { request, page }) =
+                    self.gated(id, capability, command)
+                {
+                    let open = Arc::strong_count(&self.settings_processes) - 1;
+                    if open < MAX_SETTINGS_PROCESSES {
+                        let running = Arc::clone(&self.settings_processes);
+                        workers::open_settings(self.sender.clone(), id, request, page, running);
+                    } else {
+                        workers::complete(
+                            &self.sender,
+                            id,
+                            request,
+                            Completion::Error("too many Settings windows are open".into()),
                         );
                     }
                 }

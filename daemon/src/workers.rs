@@ -4,10 +4,11 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use calloop::channel::Sender;
+use crownos_actions_core::settings::{OPEN_PAGE, Page};
 use crownplugin_model::UserDir;
 use crownplugin_model::package::relative_path;
 
@@ -159,6 +160,48 @@ pub fn exec(sender: Sender<Message>, entity: &str, request: u32, argv: Vec<Strin
         };
         complete(&sender, &entity, request, completion);
     });
+}
+
+/// Start Settings at `page` and report the start, not the exit: the window
+/// stays open for as long as the user wants it. `running` is held until then.
+pub fn open_settings(
+    sender: Sender<Message>,
+    entity: &str,
+    request: u32,
+    page: Page,
+    running: Arc<()>,
+) {
+    let recipient = entity.to_owned();
+    let completions = sender.clone();
+    let worker = std::thread::Builder::new()
+        .name("settings".into())
+        .spawn(move || {
+            let _running = running;
+            let child = Command::new(OPEN_PAGE.application)
+                .arg(page.slug())
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+            match child {
+                Ok(mut child) => {
+                    complete(&completions, &recipient, request, Completion::Done);
+                    let _ = child.wait();
+                }
+                Err(error) => {
+                    let reason = format!("{}: {error}", OPEN_PAGE.application);
+                    complete(&completions, &recipient, request, Completion::Error(reason));
+                }
+            }
+        });
+    if let Err(error) = worker {
+        complete(
+            &sender,
+            entity,
+            request,
+            Completion::Error(format!("could not start Settings worker: {error}")),
+        );
+    }
 }
 
 pub fn base(dir: UserDir) -> Option<PathBuf> {

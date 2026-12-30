@@ -15,6 +15,7 @@ crownplugin-view = { path = "view" }
 crownplugin-proto = { path = "proto" }
 crownos-config = { path = "../crownos-config", default-features = false }
 crownos-ipc = { path = "../crownos-ipc" }
+crownos-actions-core = { path = "../crownos-actions/crates/core" }
 anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
