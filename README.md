@@ -17,7 +17,7 @@ Both are a folder holding a RON manifest and sandboxed Luau, so an AI can write 
 | `cli` → `crownplugin` | `new`, `validate`, `pack`, `install`, `dev`, `list`, `enable`, `theme`, `logs`, `set`, `grant`, `skill` |
 | `sysassets` → `crownplugin-sysassets` | The pkexec helper that installs a theme's cursors and fonts system-wide |
 
-`types/crown.d.luau` holds the typed script API. `skill/SKILL.md` is the authoring guide for coding agents (`crownplugin skill` installs both). `examples/` has a theme and four plugins.
+`types/crown.d.luau` holds the typed script API. `skill/SKILL.md` is the authoring guide for coding agents (`crownplugin skill` installs both). `examples/` has a theme and six plugins.
 
 ## How it works
 
@@ -47,6 +47,11 @@ Both are a folder holding a RON manifest and sandboxed Luau, so an AI can write 
   - Dangerous ones are asked with a warning.
   - Decisions live in `plugins.ron`, and Settings can revoke them. A denied API does not exist in the script.
 - **Isolation.** Each VM has a memory limit and a time budget per call. Three failures within a minute quarantine the entity. HTTP is limited to the manifest's hosts, programs to its list, and files to the user folders it declared.
+- **Settings pages.**
+  - `exec.open_settings(page)` opens Settings at one of the pages that `crownos-actions` lists.
+  - It has no permission of its own. The manifest must list `crownsettings` in `Exec`, and the user must allow it.
+  - The daemon starts `crownsettings <page>` directly, without a shell. A script cannot add an argument.
+  - Plugins together can keep four of these processes open.
 
 ## Install
 

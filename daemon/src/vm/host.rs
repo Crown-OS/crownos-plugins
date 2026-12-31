@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crownos_actions_core::settings::Page;
 use crownplugin_model::{LockSlotPosition, Manifest, Package, SettingValue, UserDir};
 use crownplugin_proto::{LogLevel, Part, Regions, SearchHit, Tint, Urgency};
 use crownplugin_view::Node;
@@ -68,6 +69,10 @@ pub enum Command {
     Exec {
         request: u32,
         argv: Vec<String>,
+    },
+    OpenSettings {
+        request: u32,
+        page: Page,
     },
     ReadFile {
         request: u32,

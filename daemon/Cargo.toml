@@ -9,6 +9,7 @@ license.workspace = true
 anyhow = { workspace = true }
 calloop = "0.13"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+crownos-actions-core = { workspace = true }
 crownos-config = { workspace = true }
 dirs = { workspace = true }
 crownos-ipc = { workspace = true, features = ["calloop"] }
@@ -33,3 +34,4 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+zbus = { version = "5", default-features = false, features = ["bus-impl"] }

@@ -281,6 +281,43 @@ mod tests {
     }
 
     #[test]
+    fn changed_choices_only_reset_obsolete_settings() {
+        let section = SettingsSection {
+            title: "Display".into(),
+            icon: String::new(),
+            description: String::new(),
+            fields: vec![
+                Field::Select {
+                    key: "mode".into(),
+                    label: "Mode".into(),
+                    description: String::new(),
+                    options: vec![SelectOption {
+                        value: "auto".into(),
+                        label: "Automatic".into(),
+                    }],
+                    default: "auto".into(),
+                },
+                Field::Toggle {
+                    key: "show".into(),
+                    label: "Visible".into(),
+                    description: String::new(),
+                    default: false,
+                },
+            ],
+        };
+        let stored = BTreeMap::from([
+            ("mode".into(), SettingValue::Text("legacy".into())),
+            ("show".into(), SettingValue::Bool(true)),
+            ("removed".into(), SettingValue::Bool(false)),
+        ]);
+        let resolved = section.resolve(&stored);
+        assert_eq!(resolved.len(), 2);
+        assert_eq!(resolved["mode"], SettingValue::Text("auto".into()));
+        assert_eq!(resolved["show"], SettingValue::Bool(true));
+        assert_eq!(section.resolve(&resolved), resolved);
+    }
+
+    #[test]
     fn out_of_range_or_wrong_kind_values_fall_back_to_the_default() {
         let section = SettingsSection {
             title: "CPU".into(),

@@ -138,6 +138,10 @@ Plugin(
 
 - Ask for as little as possible: most plugins need only safe capabilities.
 - A denied or undeclared API is simply `nil` in the script. Guard optional features with `if http then ... end`.
+- To send the user to a Settings page, declare `Exec(programs: ["crownsettings"])` and call `exec.open_settings("sound", function(started, err) ... end)`.
+  - Pages: `sound`, `display`, `network`, `battery`, `bluetooth`, `appearance`, `cross-device`. Any other name is a script error, so do not pass text the user typed.
+  - Do not use `exec.run` for this: it closes the window after 10 s.
+  - Only one `Exec` entry counts. Put all programs in one list.
 - User folders are `Home`, `Documents`, `Downloads`, `Music`, `Pictures` and `Videos`.
 
 ## Luau script

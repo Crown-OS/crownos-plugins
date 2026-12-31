@@ -1,0 +1,12 @@
+Plugin(
+    id: "crown.example.settings-shortcuts",
+    name: "Settings Shortcuts",
+    version: "0.1.0",
+    description: "Opens the sound, display and network pages of Settings from the bar",
+    license: "MIT",
+    entry: "main.luau",
+    capabilities: [Exec(programs: ["crownsettings"])],
+    contributes: (
+        bar: [(id: "shortcuts", slot: Right)],
+    ),
+)
