@@ -25,10 +25,6 @@ local function evaluate(source: string): number?
 			end
 			position += 1
 			return value
-		elseif character == "-" then
-			position += 1
-			local value = primary()
-			return value and -value
 		end
 		local number = source:match("^%d*%.?%d+", position)
 		if not number then
@@ -38,25 +34,36 @@ local function evaluate(source: string): number?
 		return tonumber(number)
 	end
 
+	local unary
+
 	local function power(): number?
 		local base = primary()
 		if base and peek() == "^" then
 			position += 1
-			local exponent = power()
+			local exponent = unary()
 			return exponent and base ^ exponent
 		end
 		return base
 	end
 
+	function unary(): number?
+		if peek() == "-" then
+			position += 1
+			local value = unary()
+			return value and -value
+		end
+		return power()
+	end
+
 	local function term(): number?
-		local value = power()
+		local value = unary()
 		while value do
 			local operator = peek()
 			if operator ~= "*" and operator ~= "/" and operator ~= "%" then
 				break
 			end
 			position += 1
-			local right = power()
+			local right = unary()
 			if not right then
 				return nil
 			end
